@@ -1,0 +1,153 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'  # Triggers on tags like v1.2.0, v2.0.0, etc.
+
+permissions:
+  contents: write  # Required to create releases
+
+jobs:
+  release:
+    name: Create Release
+    runs-on: windows-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20.x'
+        cache: 'npm'
+    
+    - name: Get version from tag
+      id: version
+      run: |
+        $tag = "${{ github.ref_name }}"
+        $version = $tag -replace '^v', ''
+        echo "VERSION=$version" >> $env:GITHUB_OUTPUT
+        echo "TAG=$tag" >> $env:GITHUB_OUTPUT
+        Write-Host "Building release for version: $version"
+    
+    - name: Verify version matches package.json
+      run: |
+        $pkg = Get-Content "package.json" | ConvertFrom-Json
+        $pkgVersion = $pkg.version
+        $tagVersion = "${{ steps.version.outputs.VERSION }}"
+        if ($pkgVersion -ne $tagVersion) {
+          Write-Error "Version mismatch! package.json has $pkgVersion but tag is $tagVersion"
+          exit 1
+        }
+        Write-Host "✓ Version matches: $pkgVersion"
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Run tests
+      run: |
+        Write-Host "Running smoke tests..."
+        node --check server.js
+        node --check cli.js
+        Write-Host "✓ All checks passed"
+    
+    - name: Prepare release package
+      run: |
+        Write-Host "Preparing release package..."
+        
+        # Remove development dependencies
+        npm prune --production
+        
+        # Create release directory
+        $releaseDir = "share2pdf-${{ steps.version.outputs.VERSION }}"
+        New-Item -ItemType Directory -Force -Path $releaseDir
+        
+        # Copy necessary files (exclude dev files, git, etc.)
+        $filesToInclude = @(
+          "*.js",
+          "*.bat",
+          "*.ps1",
+          "*.ico",
+          "*.md",
+          "LICENSE",
+          "package*.json",
+          "lib",
+          "public",
+          "node_modules"
+        )
+        
+        foreach ($item in $filesToInclude) {
+          Copy-Item -Path $item -Destination $releaseDir -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        
+        # Create data directory (empty, for user data)
+        New-Item -ItemType Directory -Force -Path "$releaseDir\data"
+        
+        Write-Host "✓ Release package prepared"
+    
+    - name: Create release archive
+      run: |
+        $archiveName = "share2pdf-${{ steps.version.outputs.VERSION }}.zip"
+        $sourceDir = "share2pdf-${{ steps.version.outputs.VERSION }}"
+        
+        Write-Host "Creating archive: $archiveName"
+        Compress-Archive -Path "$sourceDir\*" -DestinationPath $archiveName -Force
+        
+        $size = (Get-Item $archiveName).Length / 1MB
+        Write-Host "✓ Archive created: $archiveName ($([math]::Round($size, 2)) MB)"
+        
+        # Save archive name for later steps
+        echo "ARCHIVE_NAME=$archiveName" >> $env:GITHUB_OUTPUT
+      id: archive
+    
+    - name: Generate release notes
+      id: release_notes
+      run: |
+        $notes = @"
+        ## 📦 share2pdf ${{ steps.version.outputs.TAG }}
+        
+        ### Installation
+        1. Download ``share2pdf-${{ steps.version.outputs.VERSION }}.zip``
+        2. Extract the ZIP file
+        3. Run ``menu.bat`` to start the application
+        
+        ### Requirements
+        - Windows 10 or later
+        - Node.js 18.x or newer ([Download here](https://nodejs.org))
+        
+        ### What's New
+        See the commit history below for detailed changes.
+        
+        ### Links
+        - 🐛 [Report issues](https://github.com/${{ github.repository }}/issues)
+        - 📖 [Documentation](https://github.com/${{ github.repository }}#readme)
+        "@
+        
+        $notesFile = "release-notes.md"
+        $notes | Out-File -FilePath $notesFile -Encoding utf8
+        
+        # Output for GitHub
+        echo "NOTES_FILE=$notesFile" >> $env:GITHUB_OUTPUT
+    
+    - name: Create GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        name: "share2pdf ${{ steps.version.outputs.TAG }}"
+        body_path: ${{ steps.release_notes.outputs.NOTES_FILE }}
+        files: |
+          share2pdf-${{ steps.version.outputs.VERSION }}.zip
+        draft: false
+        prerelease: false
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Release complete
+      run: |
+        Write-Host "========================================" -ForegroundColor Green
+        Write-Host "✓ Release ${{ steps.version.outputs.TAG }} published!" -ForegroundColor Green
+        Write-Host "========================================" -ForegroundColor Green
+        Write-Host ""
+        Write-Host "Download URL: https://github.com/${{ github.repository }}/releases/tag/${{ steps.version.outputs.TAG }}"

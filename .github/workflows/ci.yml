@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+    branches: [ main, master, develop ]
+
+jobs:
+  test:
+    name: Test on Node ${{ matrix.node-version }}
+    runs-on: windows-latest
+    
+    strategy:
+      matrix:
+        node-version: [18.x, 20.x, 22.x]
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Setup Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    
+    - name: Install dependencies
+      run: npm ci
+    
+    - name: Check for syntax errors
+      run: node --check server.js
+    
+    - name: Verify CLI works
+      run: node cli.js --help
+      continue-on-error: true
+    
+    - name: Check if server starts
+      run: |
+        Start-Process -NoNewWindow -FilePath "node" -ArgumentList "server.js"
+        Start-Sleep -Seconds 5
+        $response = Invoke-WebRequest -Uri "http://localhost:3000/api/ping" -UseBasicParsing
+        if ($response.StatusCode -ne 200) { 
+          Write-Error "Server failed to start"
+          exit 1
+        }
+        Write-Host "✓ Server started successfully"
+        Stop-Process -Name "node" -Force
+      timeout-minutes: 2
+    
+    - name: Lint code (optional)
+      run: |
+        if (Test-Path "package.json") {
+          $pkg = Get-Content "package.json" | ConvertFrom-Json
+          if ($pkg.scripts.lint) {
+            npm run lint
+          } else {
+            Write-Host "No lint script found, skipping"
+          }
+        }
+      continue-on-error: true
+
+  code-quality:
+    name: Code Quality Check
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+    
+    - name: Check for large files
+      run: |
+        find . -type f -size +10M -not -path "./node_modules/*" -not -path "./.git/*" -not -path "./.browser-profile/*" | while read file; do
+          echo "Warning: Large file found: $file"
+        done
+    
+    - name: Check for sensitive files
+      run: |
+        if [ -f ".env" ]; then
+          echo "Error: .env file should not be committed"
+          exit 1
+        fi
+        echo "✓ No sensitive files found"
