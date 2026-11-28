@@ -133,19 +133,30 @@ async function folderFlow(args) {
   else if (i === 1) { store.resetSaveDir(); console.log(green('Reset. PDFs are saved to ' + store.getSaveDir())); }
 }
 
+async function aboutFlow() {
+  const pkg = require('./package.json');
+  console.log('\n' + bold('share2pdf') + dim(` v${pkg.version}`));
+  console.log(pkg.description);
+  console.log('\n' + bold('Links:'));
+  console.log('  Repository: ' + cyan('https://github.com/seizue/Share2PDF'));
+  console.log('  Report issues: ' + cyan('https://github.com/seizue/Share2PDF/issues'));
+  console.log();
+}
+
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const flags = new Set(rest.filter(a => a.startsWith('--')));
   if (cmd === 'update') return updateFlow(flags);
   if (cmd === 'folder') return folderFlow(rest);
+  if (cmd === 'about') return aboutFlow();
   if (cmd && cmd !== 'menu') {
-    console.log('Usage:\n  node cli.js                 menu\n  node cli.js update [--check|--all|--latest]\n  node cli.js folder [path|--reset]');
+    console.log('Usage:\n  node cli.js                 menu\n  node cli.js update [--check|--all|--latest]\n  node cli.js folder [path|--reset]\n  node cli.js about');
     return;
   }
   const i = await select({ title: 'share2pdf', options: [
-    { label: 'Update dependencies' }, { label: 'Save location', hint: store.getSaveDir() }, { label: 'Exit' },
+    { label: 'Update dependencies' }, { label: 'Save location', hint: store.getSaveDir() }, { label: 'About' }, { label: 'Exit' },
   ] });
-  if (i === 0) await updateFlow(flags); else if (i === 1) await folderFlow([]);
+  if (i === 0) await updateFlow(flags); else if (i === 1) await folderFlow([]); else if (i === 2) await aboutFlow();
 }
 
 main().then(() => process.exit()).catch(e => { console.error(red(e.message)); process.exit(1); });

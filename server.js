@@ -21,6 +21,10 @@ app.use('/api/', (req, res, next) => {
 });
 app.use('/api/', rateLimit({ windowMs: 60_000, max: 120 }));
 app.get('/api/ping', (req, res) => res.json({ ok: true }));
+app.get('/api/version', (req, res) => {
+  const pkg = require('./package.json');
+  res.json({ version: pkg.version, name: pkg.name, description: pkg.description });
+});
 
 // Only these hosts are ever opened (blocks SSRF / arbitrary-URL abuse).
 const PLATFORMS = [

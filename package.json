@@ -1,6 +1,6 @@
 {
-  "name": "share2pdf",
-  "version": "1.1.0",
+  "name": "Share2PDF",
+  "version": "0.1.0",
   "description": "Convert ChatGPT, Claude and Gemini share links to PDF",
   "main": "server.js",
   "scripts": {
