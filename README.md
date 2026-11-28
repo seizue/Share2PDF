@@ -21,7 +21,7 @@ PDFs are saved to a folder of their own: `Downloads/Share2PDF` (inside your user
 2. Double-click `create-shortcut.bat`. A "share2pdf" shortcut appears on your Desktop (and a copy in this folder). If PowerShell is blocked on your PC, this launcher gets around that. `menu.bat` opens the menu directly without any shortcut.
 3. Open the shortcut. Pick an option with Up/Down and Enter, or press its letter:
 <div align="center">
-    <img width="815" height="436" alt="WindowsTerminal_IADmGNgRvA" src="https://github.com/user-attachments/assets/4c213fcc-0522-4821-a607-cee660a8ca24" />
+    <img width="650" height="350" alt="WindowsTerminal_IADmGNgRvA" src="https://github.com/user-attachments/assets/4c213fcc-0522-4821-a607-cee660a8ca24" />
 </div>
 
 The shortcut uses `share2pdf.ico` (the blue page icon). If you re-run `create-shortcut.bat` and the Desktop still shows the old icon, press F5 on the Desktop.
