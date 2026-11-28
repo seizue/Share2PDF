@@ -111,6 +111,7 @@ $items = @(
     @{ Key = 'S'; Label = 'Stop   stop the server';                               Action = 'stop' },
     @{ Key = 'L'; Label = 'Logs   watch the server log live';                     Action = 'logs' },
     @{ Key = 'U'; Label = 'Update update dependencies (choose which ones)';       Action = 'update' },
+    @{ Key = 'A'; Label = 'About  version and links';                             Action = 'about' },
     @{ Key = 'E'; Label = 'Exit   close this menu';                               Action = 'exit' }
 )
 $sel = 0
@@ -128,7 +129,7 @@ while ($true) {
         else             { Write-Host "   $text" }
     }
     Write-Host ''
-    Write-Host 'Use Up/Down and Enter, or press R, S, L, U or E.' -ForegroundColor DarkGray
+    Write-Host 'Use Up/Down and Enter, or press R, S, L, U, A or E.' -ForegroundColor DarkGray
 
     $k = [Console]::ReadKey($true)
     $action = $null
@@ -161,6 +162,23 @@ while ($true) {
                 }
                 Push-Location $AppDir
                 try { & node cli.js update } finally { Pop-Location }
+            }
+            'about' {
+                $pkgPath = Join-Path $AppDir 'package.json'
+                if (Test-Path $pkgPath) {
+                    $pkg = Get-Content $pkgPath | ConvertFrom-Json
+                    Write-Host ''
+                    Write-Host 'share2pdf' -ForegroundColor Cyan -NoNewline
+                    Write-Host " v$($pkg.version)" -ForegroundColor DarkGray
+                    Write-Host $pkg.description
+                    Write-Host ''
+                    Write-Host 'Links:' -ForegroundColor Cyan
+                    Write-Host '  Repository:    https://github.com/seizue/Share2PDF'
+                    Write-Host '  Report issues: https://github.com/seizue/Share2PDF/issues'
+                    Write-Host ''
+                } else {
+                    Write-Host 'package.json not found.' -ForegroundColor Red
+                }
             }
             'exit' {
                 if (Get-AppPid) {
